@@ -28,7 +28,7 @@ import { AboutSection } from './components/AboutSection';
 import { RegistrationCtaSection } from './components/RegistrationCtaSection';
 
 const GUEST_PASS_CACHE_KEY = 'festronix_guest_pass_cache_v1';
-const COMING_SOON_ONLY = true;
+const COMING_SOON_ONLY = false;
 
 // Opening page shown while registrations are paused. It keeps the original
 // coming-soon backdrop and brand lockup, with a glitch/restoration status.
