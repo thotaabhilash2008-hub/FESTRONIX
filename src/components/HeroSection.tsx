@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect } from 'react';
-import { Flame, CalendarDays, ArrowRight, Users, QrCode, Ticket, Radio, LayoutGrid } from 'lucide-react';
+import { Flame, CalendarDays, ArrowRight, Users, QrCode, Ticket, Radio, LayoutGrid, CircleAlert } from 'lucide-react';
 import { Festronix3DTitle } from './Festronix3DTitle';
 import { HeroAnimation } from './animations';
 
@@ -305,6 +305,36 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <Ticket size={16} />
             <span>Register Now</span>
           </button>
+        </div>
+
+        {/* Payment recovery notice for registrations delayed by payment confirmation */}
+        <div
+          role="note"
+          aria-label="Payment and registration support notice"
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '10px',
+            width: 'min(100%, 760px)',
+            boxSizing: 'border-box',
+            padding: '12px 16px',
+            textAlign: 'left',
+            color: '#E2E8F0',
+            background: 'rgba(15, 22, 38, 0.92)',
+            border: '1px solid rgba(56, 189, 248, 0.42)',
+            borderLeft: '3px solid #38BDF8',
+            borderRadius: '10px',
+            backdropFilter: 'blur(16px)',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+            fontSize: 'clamp(0.78rem, 1.5vw, 0.9rem)',
+            lineHeight: 1.55
+          }}
+        >
+          <CircleAlert size={18} color="#38BDF8" style={{ flex: '0 0 auto', marginTop: '2px' }} aria-hidden="true" />
+          <span>
+            <strong style={{ color: '#FFFFFF' }}>Payment completed but registration shows cancelled?</strong>{' '}
+            Please don’t pay again. Our team will verify the payment, complete your registration, and send your ticket within 24 hours. Thank you for your patience and cooperation.
+          </span>
         </div>
 
         {/* Architectural Countdown Metrics */}
