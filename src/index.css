@@ -911,20 +911,36 @@ body {
 }
 
 .payment-recovery-ticker {
-  position: sticky;
-  top: 0;
-  z-index: 51;
+  position: fixed;
+  top: 14px;
+  left: 0;
+  right: 0;
+  z-index: 1000;
   display: flex;
   align-items: center;
   width: 100%;
   min-height: 36px;
-  margin-top: 14px;
+  margin-top: 0;
   overflow: hidden;
   color: #E6F7F8;
   background: linear-gradient(90deg, #123A45, #17515B 50%, #123A45);
   border-top: 1px solid rgba(103, 232, 249, 0.25);
   border-bottom: 1px solid rgba(103, 232, 249, 0.25);
   box-shadow: 0 5px 18px rgba(0, 0, 0, 0.22);
+}
+
+.payment-recovery-ticker-spacer {
+  height: 50px;
+  flex: 0 0 50px;
+}
+
+.payment-recovery-ticker-spacer--events {
+  height: 36px;
+  flex-basis: 36px;
+}
+
+.payment-recovery-ticker--events {
+  top: 0;
 }
 
 .payment-recovery-ticker__track {
@@ -1149,12 +1165,32 @@ body {
   .all-events-page > header {
     top: 72px !important;
   }
+
+  .payment-recovery-ticker-spacer {
+    height: 72px;
+    flex-basis: 72px;
+  }
+
+  .payment-recovery-ticker-spacer--events {
+    height: 58px;
+    flex-basis: 58px;
+  }
 }
 
 @media (max-width: 560px) and (prefers-reduced-motion: reduce) {
   .public-navbar,
   .all-events-page > header {
     top: 120px !important;
+  }
+
+  .payment-recovery-ticker-spacer {
+    height: 130px;
+    flex-basis: 130px;
+  }
+
+  .payment-recovery-ticker-spacer--events {
+    height: 116px;
+    flex-basis: 116px;
   }
 }
 
