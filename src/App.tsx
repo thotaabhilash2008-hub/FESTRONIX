@@ -707,7 +707,7 @@ export const App: React.FC = () => {
         }}
       />
 
-      <PaymentRecoveryTicker />
+      {!isIntroOpen && <PaymentRecoveryTicker />}
 
       {/* Floating Modern Navbar */}
       <Navbar
