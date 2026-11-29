@@ -724,16 +724,18 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
   // Toggle Event Status
   const handleToggleEventStatus = async (event: FestEvent) => {
     if (!isDeptChief) {
-      window.alert('Only the department coordinator can update event settings.');
+      window.alert('Only department coordinators can close department events.');
       return;
     }
-    if (event.status !== 'open' && event.approvalStatus !== 'approved') {
-      window.alert('This event must be approved by SAC before it can be opened for registrations.');
+    if (!['open', 'upcoming'].includes(event.status) || event.approvalStatus !== 'approved') {
+      window.alert('Only approved, open events can be closed here.');
+      return;
+    }
+    if (!window.confirm(`Close registrations for “${event.title}”? The public event page will show it as closed.`)) {
       return;
     }
     try {
-      const nextStatus = event.status === 'open' ? 'closed' : 'open';
-      const updated = { ...event, status: nextStatus as any };
+      const updated = { ...event, status: 'closed' as const };
       await StorageService.updateEvent(updated);
       await refreshDeptData();
     } catch (error) {
@@ -2205,6 +2207,30 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
                         </div>
 
                         <div style={{ display: 'flex', gap: '6px' }}>
+                          {isDeptChief && ['open', 'upcoming'].includes(event.status) && event.approvalStatus === 'approved' && (
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleEventStatus(event)}
+                              aria-label={`Close registrations for ${event.title}`}
+                              title="Close registrations"
+                              style={{
+                                background: 'rgba(239, 68, 68, 0.1)',
+                                border: '1px solid rgba(239, 68, 68, 0.35)',
+                                borderRadius: '6px',
+                                padding: '6px 9px',
+                                color: '#FCA5A5',
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                              }}
+                            >
+                              <StopCircle size={13} />
+                              <span>Close registrations</span>
+                            </button>
+                          )}
                           <button
                             onClick={() => setEditingEvent(event)}
                             style={{

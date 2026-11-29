@@ -38,7 +38,7 @@ function publicEventFromDocument(id: string, raw: Record<string, unknown>): Fest
   if (
     raw.isPublished !== true ||
     raw.id !== id ||
-    raw.status !== 'open' ||
+    !['open', 'closed'].includes(String(raw.status)) ||
     raw.approvalStatus !== 'approved' ||
     !EVENT_CATEGORIES.has(String(raw.category)) ||
     !EVENT_FORMATS.has(String(raw.format))
@@ -82,7 +82,7 @@ function publicEventFromDocument(id: string, raw: Record<string, unknown>): Fest
     coordinatorName: requiredText(raw.coordinatorName),
     coordinatorPhone: requiredText(raw.coordinatorPhone),
     coordinatorEmail: requiredText(raw.coordinatorEmail),
-    status: 'open',
+    status: raw.status as FestEvent['status'],
     faqs: rawFaqs.map((faq) => {
       if (!faq || typeof faq !== 'object') throw new Error('Firebase public event data is invalid.');
       const record = faq as Record<string, unknown>;

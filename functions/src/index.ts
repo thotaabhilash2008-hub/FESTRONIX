@@ -1379,7 +1379,7 @@ export const listPublicEvents = onCall({ enforceAppCheck: false }, async () => {
 
   const events = snapshot.docs.flatMap(document => {
     const data = document.data() as Record<string, unknown>;
-    if (data.id !== document.id || data.status !== 'open' || data.approvalStatus !== 'approved') return [];
+    if (data.id !== document.id || !['open', 'closed'].includes(String(data.status)) || data.approvalStatus !== 'approved') return [];
     if (!EVENT_CATEGORIES.has(String(data.category)) || !EVENT_FORMATS.has(String(data.format))) return [];
 
     const deadlineValue = data.deadline as { toDate?: () => Date } | Date | string | null | undefined;
@@ -1432,7 +1432,7 @@ export const listPublicEvents = onCall({ enforceAppCheck: false }, async () => {
       coordinatorName: textField(data.coordinatorName) || '',
       coordinatorPhone: textField(data.coordinatorPhone) || '',
       coordinatorEmail: textField(data.coordinatorEmail) || '',
-      status: 'open',
+      status: data.status,
       faqs,
       approvalStatus: 'approved',
     }];
@@ -1913,7 +1913,9 @@ function validateEventFields(input: Record<string, unknown>, departmentCode: str
 }
 
 function toPublicProjection(id: string, event: Record<string, unknown>) {
-  const publishable = event.status === 'open' && event.approval_status === 'approved' &&
+  // Keep closed events visible on the public site so visitors can see that
+  // registration has ended. Deleted or unapproved events remain unpublished.
+  const publishable = ['open', 'closed'].includes(String(event.status)) && event.approval_status === 'approved' &&
     event.is_deleted !== true && !event.deleted_at;
   if (!publishable) return null;
   return {
@@ -1942,7 +1944,7 @@ function toPublicProjection(id: string, event: Record<string, unknown>) {
     coordinatorName: event.coordinator_name,
     coordinatorPhone: event.coordinator_phone,
     coordinatorEmail: event.coordinator_email,
-    status: 'open',
+    status: event.status,
     faqs: Array.isArray(event.faqs) ? event.faqs : [],
     approvalStatus: 'approved',
   };
@@ -2033,10 +2035,17 @@ export const updateStaffEvent = onCall({ enforceAppCheck: false }, async request
     throw new HttpsError('invalid-argument', 'Event identity, registration count, approval, department, and cluster are server-managed.');
   }
   const patch: Record<string, unknown> = {};
-  if (GLOBAL_ROLES.has(context.role) && Object.hasOwn(patchInput, 'status')) {
+  if (Object.hasOwn(patchInput, 'status')) {
     const status = textField(patchInput.status);
     if (!status || !EVENT_STATUSES.has(status)) throw new HttpsError('invalid-argument', 'Choose a supported event status.');
-    patch.status = status;
+    if (GLOBAL_ROLES.has(context.role)) {
+      patch.status = status;
+    } else if (DEPARTMENT_ROLES.has(context.role) && status === 'closed') {
+      // Department coordinators may stop registrations for events in their
+      // department/cluster scope, but only central administrators may reopen
+      // an event or publish an unapproved one.
+      patch.status = status;
+    }
   }
   const updateTime = new Date().toISOString();
   patch.updated_at = updateTime;
@@ -2047,8 +2056,14 @@ export const updateStaffEvent = onCall({ enforceAppCheck: false }, async request
     if (!snapshot.exists) throw new HttpsError('not-found', 'The event was not found.');
     const current = snapshot.data() as Record<string, unknown>;
     if (!canManageEvent(context, eventId, current)) throw new HttpsError('permission-denied', 'This account cannot edit this event.');
-    if (!GLOBAL_ROLES.has(context.role) && Object.hasOwn(patchInput, 'status') && patchInput.status !== current.status) {
-      throw new HttpsError('permission-denied', 'Department coordinators cannot publish or close events.');
+    if (Object.hasOwn(patchInput, 'status') && patchInput.status !== current.status) {
+      const departmentCloseAllowed = DEPARTMENT_ROLES.has(context.role)
+        && patchInput.status === 'closed'
+        && ['open', 'upcoming'].includes(String(current.status))
+        && current.approval_status === 'approved';
+      if (!GLOBAL_ROLES.has(context.role) && !departmentCloseAllowed) {
+        throw new HttpsError('permission-denied', 'Department coordinators may close approved open events in their assigned scope. Only central administrators may reopen or publish events.');
+      }
     }
     const requestedFormat = textField(patchInput.format)?.toLowerCase();
     const requestedMin = patchInput.minTeamSize === undefined ? current.min_team_size : Number(patchInput.minTeamSize);
