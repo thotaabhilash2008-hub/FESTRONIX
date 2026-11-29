@@ -911,7 +911,8 @@ body {
 }
 
 .payment-recovery-ticker {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 51;
   display: flex;
   align-items: center;
@@ -988,6 +989,15 @@ body {
 .public-navbar {
   max-width: var(--public-max) !important;
   padding-inline: var(--public-gutter) !important;
+  top: 50px !important;
+}
+
+.all-events-page .payment-recovery-ticker--events {
+  margin-top: 0;
+}
+
+.all-events-page > header {
+  top: 36px !important;
 }
 
 .public-navbar .navbar-pill-container {
@@ -1074,7 +1084,7 @@ body {
   }
 
   .public-navbar {
-    top: 8px !important;
+    top: 50px !important;
   }
 
   .public-navbar .navbar-pill-container {
@@ -1131,6 +1141,20 @@ body {
 
   .public-site-shell .public-footer {
     padding-top: 3.75rem !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-navbar,
+  .all-events-page > header {
+    top: 72px !important;
+  }
+}
+
+@media (max-width: 560px) and (prefers-reduced-motion: reduce) {
+  .public-navbar,
+  .all-events-page > header {
+    top: 120px !important;
   }
 }
 

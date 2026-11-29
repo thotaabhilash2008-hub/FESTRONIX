@@ -21,6 +21,7 @@ import { Department, FestEvent } from '../types/festronix';
 import { getEventRegistrationBlockReason } from '../lib/eventRegistration';
 import { isEventBothDays, isEventOnDay } from './EventCatalog';
 import { Footer } from './Footer';
+import { PaymentRecoveryTicker } from './PaymentRecoveryTicker';
 
 interface AllEventsPageProps {
   events: FestEvent[];
@@ -425,6 +426,7 @@ export const AllEventsPage: React.FC<AllEventsPageProps> = ({
 
   return (
     <div
+      className="all-events-page"
       style={{
         minHeight: '100vh',
         background: '#080C16',
@@ -433,6 +435,8 @@ export const AllEventsPage: React.FC<AllEventsPageProps> = ({
         flexDirection: 'column'
       }}
     >
+      <PaymentRecoveryTicker className="payment-recovery-ticker--events" />
+
       {/* Top Sticky Bar (3-Zone Layout) */}
       <header
         style={{

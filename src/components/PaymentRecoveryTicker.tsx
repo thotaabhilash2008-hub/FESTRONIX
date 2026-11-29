@@ -2,8 +2,8 @@ import React from 'react';
 
 const NOTICE = 'Payment successful but registration still shows cancelled? Don’t pay again. We’ll verify your payment, complete your registration, and email your ticket within 24 hours. For any queries or problems related to registration, contact 76709 47089 or 70933 15065.';
 
-export const PaymentRecoveryTicker: React.FC = () => (
-  <div className="payment-recovery-ticker" role="note" aria-label={NOTICE}>
+export const PaymentRecoveryTicker: React.FC<{ className?: string }> = ({ className }) => (
+  <div className={`payment-recovery-ticker${className ? ` ${className}` : ''}`} role="note" aria-label={NOTICE}>
     <div className="payment-recovery-ticker__track" aria-hidden="true">
       {[0, 1].map(copy => (
         <span className="payment-recovery-ticker__item" key={copy}>
