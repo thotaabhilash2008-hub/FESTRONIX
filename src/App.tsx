@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
+import { PaymentRecoveryTicker } from './components/PaymentRecoveryTicker';
 import { GlitchOpeningHeroSection } from './components/GlitchOpeningHeroSection';
 import { EventsGlimpseSection } from './components/EventsGlimpseSection';
 import { DepartmentsSection } from './components/DepartmentsSection';
@@ -705,6 +706,8 @@ export const App: React.FC = () => {
           pointerEvents: 'none'
         }}
       />
+
+      <PaymentRecoveryTicker />
 
       {/* Floating Modern Navbar */}
       <Navbar

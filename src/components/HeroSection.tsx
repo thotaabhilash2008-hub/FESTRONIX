@@ -332,8 +332,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         >
           <CircleAlert size={18} color="#38BDF8" style={{ flex: '0 0 auto', marginTop: '2px' }} aria-hidden="true" />
           <span>
-            <strong style={{ color: '#FFFFFF' }}>Payment completed but registration shows cancelled?</strong>{' '}
-            Please don’t pay again. Our team will verify the payment, complete your registration, and send your ticket within 24 hours. Thank you for your patience and cooperation.
+            <strong style={{ color: '#FFFFFF' }}>Payment successful but registration still shows cancelled?</strong>{' '}
+            Don’t pay again. We’ll verify your payment, complete your registration, and email your ticket within 24 hours.
           </span>
         </div>
 

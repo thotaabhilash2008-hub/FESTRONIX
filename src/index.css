@@ -910,6 +910,81 @@ body {
   padding: clamp(3rem, 7vw, 6rem) var(--public-gutter) clamp(3.5rem, 8vw, 6.5rem) !important;
 }
 
+.payment-recovery-ticker {
+  position: relative;
+  z-index: 51;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  margin-top: 14px;
+  overflow: hidden;
+  color: #E6F7F8;
+  background: linear-gradient(90deg, #123A45, #17515B 50%, #123A45);
+  border-top: 1px solid rgba(103, 232, 249, 0.25);
+  border-bottom: 1px solid rgba(103, 232, 249, 0.25);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.22);
+}
+
+.payment-recovery-ticker__track {
+  display: flex;
+  width: max-content;
+  flex: 0 0 auto;
+  animation: payment-recovery-ticker-scroll 32s linear infinite;
+  will-change: transform;
+}
+
+.payment-recovery-ticker:hover .payment-recovery-ticker__track {
+  animation-play-state: paused;
+}
+
+.payment-recovery-ticker__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 30px;
+  color: #E6F7F8;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.payment-recovery-ticker__item strong {
+  color: #67E8F9;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+}
+
+.payment-recovery-ticker__separator {
+  color: #67E8F9;
+}
+
+@keyframes payment-recovery-ticker-scroll {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .payment-recovery-ticker__track {
+    width: 100%;
+    animation: none;
+    transform: none;
+  }
+
+  .payment-recovery-ticker__item {
+    width: 100%;
+    box-sizing: border-box;
+    justify-content: center;
+    padding: 7px var(--public-gutter);
+    white-space: normal;
+    text-align: center;
+  }
+
+  .payment-recovery-ticker__item:nth-child(2) {
+    display: none;
+  }
+}
+
 .public-navbar {
   max-width: var(--public-max) !important;
   padding-inline: var(--public-gutter) !important;
