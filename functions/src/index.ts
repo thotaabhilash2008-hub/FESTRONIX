@@ -2142,6 +2142,57 @@ export const updateStaffEvent = onCall({ enforceAppCheck: false }, async request
   return { event: toStaffEvent(eventId, refreshed.data() as Record<string, unknown>) };
 });
 
+/** Close one approved event in a coordinator's authorized scope. */
+export const closeStaffEvent = onCall({ enforceAppCheck: false }, async request => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in with an authorized staff account.');
+  const eventId = textField(request.data?.eventId);
+  if (!eventId || !EVENT_ID_PATTERN.test(eventId)) throw new HttpsError('invalid-argument', 'A valid event ID is required.');
+
+  const context = await loadStaffContext(uid, request.auth?.token?.email);
+  const isDepartmentCoordinator = DEPARTMENT_ROLES.has(context.role);
+  const isAssignedEventCoordinator = EVENT_ROLES.has(context.role) && context.assignedEventIds.includes(eventId);
+  if (!isDepartmentCoordinator && !isAssignedEventCoordinator) {
+    throw new HttpsError('permission-denied', 'Only a department coordinator or the event’s assigned coordinator can close it.');
+  }
+
+  const eventRef = context.db.collection('events').doc(eventId);
+  const projectionRef = context.db.collection('publicEvents').doc(eventId);
+  await context.db.runTransaction(async transaction => {
+    const snapshot = await transaction.get(eventRef);
+    if (!snapshot.exists) throw new HttpsError('not-found', 'The event was not found.');
+    const current = snapshot.data() as Record<string, unknown>;
+    if (isDepartmentCoordinator && !canManageEvent(context, eventId, current)) {
+      throw new HttpsError('permission-denied', 'This event is outside your department or cluster scope.');
+    }
+    if (isAssignedEventCoordinator && !canReadStaffEvent(
+      context.roleRecord,
+      eventId,
+      current,
+      new Set(context.assignedEventIds),
+    )) {
+      throw new HttpsError('permission-denied', 'This event is not assigned to your account.');
+    }
+    if (current.is_deleted === true || current.deleted_at) {
+      throw new HttpsError('failed-precondition', 'A deleted event cannot be closed.');
+    }
+    if (current.approval_status !== 'approved') {
+      throw new HttpsError('failed-precondition', 'Only SAC-approved events can be closed.');
+    }
+    if (current.status === 'closed') return;
+    if (!['open', 'upcoming'].includes(String(current.status))) {
+      throw new HttpsError('failed-precondition', 'Only an open event can be closed.');
+    }
+
+    const updated = { ...current, status: 'closed', updated_at: new Date().toISOString() };
+    transaction.update(eventRef, { status: 'closed', updated_at: updated.updated_at });
+    const projection = toPublicProjection(eventId, updated);
+    if (projection) transaction.set(projectionRef, projection);
+    else transaction.delete(projectionRef);
+  });
+  return { success: true, status: 'closed' };
+});
+
 export const approveStaffEvent = onCall({ enforceAppCheck: false }, async request => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in with an authorized staff account.');

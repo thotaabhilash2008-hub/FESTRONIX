@@ -11,6 +11,7 @@ import jsQR from 'jsqr';
 import confetti from 'canvas-confetti';
 import { AdminRole, AdminUser, AdminAuthService } from '../../services/adminAuthService';
 import { StorageService } from '../../services/storageService';
+import { FirebaseStaffEventService } from '../../services/firebaseStaffEventService';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { isFirebaseConfigured } from '../../lib/firebase';
 import { getEventRegistrationBlockReason } from '../../lib/eventRegistration';
@@ -197,7 +198,7 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
     return isEventCoord ? 'assigned' : 'all';
   });
 
-  // Event coordinators start in analytics and never receive the event-management tab.
+  // Event coordinators start in analytics and can open their assigned-event list.
   type DashboardTab = 'events' | 'revenue' | 'checkin' | 'security';
   const [activeTab, setActiveTab] = useState<DashboardTab>(isEventCoord ? 'revenue' : 'events');
 
@@ -723,20 +724,25 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
 
   // Toggle Event Status
   const handleToggleEventStatus = async (event: FestEvent) => {
-    if (!isDeptChief) {
-      window.alert('Only department coordinators can close department events.');
+    if (!isDeptChief && !isEventCoord) {
+      window.alert('Only department coordinators or the assigned event coordinator can close this event.');
       return;
     }
     if (!['open', 'upcoming'].includes(event.status) || event.approvalStatus !== 'approved') {
-      window.alert('Only approved, open events can be closed here.');
+      window.alert('Only approved events that accept registrations can be closed here.');
       return;
     }
     if (!window.confirm(`Close registrations for “${event.title}”? The public event page will show it as closed.`)) {
       return;
     }
     try {
-      const updated = { ...event, status: 'closed' as const };
-      await StorageService.updateEvent(updated);
+      if (isFirebaseConfigured) {
+        await FirebaseStaffEventService.closeEvent(event.id);
+      } else if (isDeptChief) {
+        await StorageService.updateEvent({ ...event, status: 'closed' });
+      } else {
+        throw new Error('Firebase must be configured to close an assigned event.');
+      }
       await refreshDeptData();
     } catch (error) {
       window.alert((error as Error).message || 'Unable to update event status.');
@@ -2041,15 +2047,15 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
         )}
 
         {/* TAB 1: EVENTS MANAGEMENT */}
-        {!isEventCoord && activeTab === 'events' && (
+        {activeTab === 'events' && (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h3 className="font-title" style={{ fontSize: '1.15rem', color: '#FFFFFF', margin: 0 }}>
-                  {eventScope === 'assigned' ? 'Assigned Event Operations' : `${deptCode} Department Event Operations`}
+                  {isEventCoord ? 'Assigned Event Operations' : eventScope === 'assigned' ? 'Assigned Event Operations' : `${deptCode} Department Event Operations`}
                 </h3>
                 <p style={{ fontSize: '0.78rem', color: '#A8B3C2', margin: '2px 0 0' }}>
-                  Edit event rules, team limits, fees, capacities, deadlines, schedules, venues, and status
+                  {isEventCoord ? 'View assigned event details and close registrations when needed.' : 'Edit event rules, team limits, fees, capacities, deadlines, schedules, venues, and status.'}
                 </p>
               </div>
 
@@ -2207,7 +2213,7 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
                         </div>
 
                         <div style={{ display: 'flex', gap: '6px' }}>
-                          {isDeptChief && ['open', 'upcoming'].includes(event.status) && event.approvalStatus === 'approved' && (
+                          {(isDeptChief || isEventCoord) && ['open', 'upcoming'].includes(event.status) && event.approvalStatus === 'approved' && (
                             <button
                               type="button"
                               onClick={() => void handleToggleEventStatus(event)}
@@ -2231,25 +2237,27 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
                               <span>Close registrations</span>
                             </button>
                           )}
-                          <button
-                            onClick={() => setEditingEvent(event)}
-                            style={{
-                              background: 'rgba(255, 255, 255, 0.05)',
-                              border: '1px solid rgba(220, 227, 229, 0.2)',
-                              borderRadius: '6px',
-                              padding: '6px 12px',
-                              color: '#DCE3E5',
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px'
-                            }}
-                          >
-                            <Edit3 size={13} />
-                            <span>Edit Event</span>
-                          </button>
+                          {!isEventCoord && (
+                            <button
+                              onClick={() => setEditingEvent(event)}
+                              style={{
+                                background: 'rgba(255, 255, 255, 0.05)',
+                                border: '1px solid rgba(220, 227, 229, 0.2)',
+                                borderRadius: '6px',
+                                padding: '6px 12px',
+                                color: '#DCE3E5',
+                                fontSize: '0.72rem',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px'
+                              }}
+                            >
+                              <Edit3 size={13} />
+                              <span>Edit Event</span>
+                            </button>
+                          )}
                           {isDeptChief && (
                             <button
                               type="button"

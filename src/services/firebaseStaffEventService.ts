@@ -81,6 +81,10 @@ export const FirebaseStaffEventService = {
     return result.event;
   },
 
+  async closeEvent(eventId: string): Promise<void> {
+    await call<{ success: boolean; status: string }>('closeStaffEvent', { eventId });
+  },
+
   async approveEvent(eventId: string): Promise<void> {
     await call<{ success: boolean }>('approveStaffEvent', { eventId });
   },

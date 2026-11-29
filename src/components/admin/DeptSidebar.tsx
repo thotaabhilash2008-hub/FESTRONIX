@@ -107,14 +107,12 @@ export const DeptSidebar: React.FC<DeptSidebarProps> = ({
   }
 
   const menuItems: DeptMenuItem[] = [
-    // Event coordinators are intentionally limited to event operations. They
-    // must not see the department event-management surface at all.
-    ...(!isEventCoord ? [{
+    {
       id: 'events' as const,
-      label: `${deptCode} Events`,
+      label: isEventCoord ? 'Assigned Events' : `${deptCode} Events`,
       icon: Layers,
       badge: eventsCount > 0 ? String(eventsCount) : undefined,
-    }] : []),
+    },
     {
       id: 'revenue',
       label: isEventCoord ? 'Event Analytics' : 'Revenue Analysis',
