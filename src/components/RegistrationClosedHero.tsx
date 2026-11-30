@@ -1,5 +1,5 @@
 import React from 'react';
-import { CircleCheck } from 'lucide-react';
+import { CircleCheck, Ticket } from 'lucide-react';
 import { Festronix3DTitle } from './Festronix3DTitle';
 
 export const RegistrationClosedHero: React.FC = () => (
@@ -62,6 +62,29 @@ export const RegistrationClosedHero: React.FC = () => (
       <div style={{ width: 'min(100%, 620px)' }}>
         <Festronix3DTitle />
       </div>
+
+      <a
+        href="https://festronix.com/passes"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '10px',
+          minHeight: '48px',
+          padding: '0 24px',
+          borderRadius: '12px',
+          color: '#FFFFFF',
+          background: 'linear-gradient(110deg, #2563EB, #4F46E5)',
+          border: '1px solid rgba(191, 219, 254, 0.38)',
+          boxShadow: '0 10px 28px rgba(37, 99, 235, 0.3)',
+          fontSize: '1rem',
+          fontWeight: 750,
+          textDecoration: 'none',
+        }}
+      >
+        <Ticket size={19} aria-hidden="true" />
+        Find your pass
+      </a>
 
       <div
         style={{
