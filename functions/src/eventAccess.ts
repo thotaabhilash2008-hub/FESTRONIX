@@ -49,6 +49,31 @@ export function canReadStaffEvent(
   return EVENT_ROLES.has(roleName) && assignedEventIds.has(eventId);
 }
 
+/**
+ * Registration rows created before the Firebase migration may contain an
+ * event's immutable legacy slug rather than its Firestore document ID. Build
+ * aliases exclusively from events the current staff member may already read,
+ * so resolving those historical rows never broadens staff access. Ambiguous
+ * slugs are deliberately ignored.
+ */
+export function staffRegistrationEventAliases(
+  events: ReadonlyMap<string, FirestoreEvent>,
+): Map<string, FirestoreEvent> {
+  const aliases = new Map<string, FirestoreEvent>();
+  const slugOwners = new Map<string, FirestoreEvent[]>();
+
+  for (const [eventId, event] of events) {
+    aliases.set(eventId, event);
+    const slug = cleanString(event.slug).trim();
+    if (slug) slugOwners.set(slug, [...(slugOwners.get(slug) || []), event]);
+  }
+
+  for (const [slug, owners] of slugOwners) {
+    if (owners.length === 1 && !aliases.has(slug)) aliases.set(slug, owners[0]);
+  }
+  return aliases;
+}
+
 /** Maps a private Firestore event document to the frontend event contract. */
 export function toStaffEvent(eventId: string, event: FirestoreEvent) {
   const prizes = event.prizes && typeof event.prizes === 'object' && !Array.isArray(event.prizes)

@@ -3158,6 +3158,25 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
                     </div>
 
                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedRosterEventId(event.id);
+                          setActiveTab('registrations');
+                        }}
+                        style={{
+                          background: 'rgba(56, 189, 248, 0.12)',
+                          border: '1px solid rgba(56, 189, 248, 0.42)',
+                          borderRadius: '6px',
+                          padding: '6px 8px',
+                          color: '#7DD3FC',
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        View registrations
+                      </button>
                       {event.status === 'pending_approval' && (
                         <button
                           onClick={() => handleApproveEvent(event)}

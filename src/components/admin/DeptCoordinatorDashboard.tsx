@@ -2229,6 +2229,26 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
                         </div>
 
                         <div style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeptRevenueEventFilter(event.id);
+                              setRosterExportEventId(event.id);
+                              setActiveTab('revenue');
+                            }}
+                            style={{
+                              background: 'rgba(56, 189, 248, 0.12)',
+                              border: '1px solid rgba(56, 189, 248, 0.42)',
+                              borderRadius: '6px',
+                              padding: '6px 9px',
+                              color: '#7DD3FC',
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            View registrations
+                          </button>
                           {(isDeptChief || isEventCoord) && ['open', 'upcoming'].includes(event.status) && event.approvalStatus === 'approved' && (
                             <button
                               type="button"

@@ -5,7 +5,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { defineSecret } from 'firebase-functions/params';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { canReadStaffEvent, toStaffEvent } from './eventAccess';
+import { canReadStaffEvent, staffRegistrationEventAliases, toStaffEvent } from './eventAccess';
 import { normalizeRegistrationRoll, normalizeRegistrationTeamCode, registrationRollClaimId } from './registrationClaims';
 export { createFreeRegistrations, createRazorpayOrder, verifyRazorpayPayment, razorpayWebhook, sendRegistrationPassEmail, resendRegistrationPassEmail, lookupPublicPasses } from './paymentFunctions';
 export { findPublicTeam } from './teamFunctions';
@@ -418,7 +418,8 @@ export const listStaffRegistrations = onCall({ enforceAppCheck: false, timeoutSe
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in with an authorized staff account.');
   const context = await loadStaffContext(uid, request.auth?.token?.email);
   const eventMap = await readableEventsForStaff(context, request.data?.eventIds);
-  const eventIds = [...eventMap.keys()];
+  const eventAliases = staffRegistrationEventAliases(eventMap);
+  const eventIds = [...eventAliases.keys()];
   if (eventIds.length === 0) return { registrations: [] };
 
   const registrations: FirebaseFirestore.QueryDocumentSnapshot[] = [];
@@ -457,7 +458,7 @@ export const listStaffRegistrations = onCall({ enforceAppCheck: false, timeoutSe
     registrations: registrations.map(document => staffRegistrationPayload(
       document.id,
       document.data(),
-      eventMap.get(textField(document.get('event_id')) || '') || {},
+      eventAliases.get(textField(document.get('event_id')) || '') || {},
       tickets.get(document.id),
       members.get(document.id) || [],
     )),
