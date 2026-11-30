@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
+import { RegistrationClosedHero } from './components/RegistrationClosedHero';
 import { PaymentRecoveryTicker } from './components/PaymentRecoveryTicker';
 import { GlitchOpeningHeroSection } from './components/GlitchOpeningHeroSection';
 import { EventsGlimpseSection } from './components/EventsGlimpseSection';
@@ -30,6 +31,7 @@ import { RegistrationCtaSection } from './components/RegistrationCtaSection';
 
 const GUEST_PASS_CACHE_KEY = 'festronix_guest_pass_cache_v1';
 const COMING_SOON_ONLY = false;
+const PUBLIC_REGISTRATIONS_CLOSED = true;
 
 // Opening page shown while registrations are paused. It keeps the original
 // coming-soon backdrop and brand lockup, with a glitch/restoration status.
@@ -666,6 +668,10 @@ export const App: React.FC = () => {
       </>
     );
   }
+
+  // Keep the public home route to the registration-closed announcement only.
+  // Dedicated admin, coordinator, pass, event, and legal routes are handled above.
+  if (PUBLIC_REGISTRATIONS_CLOSED) return <RegistrationClosedHero />;
 
   return (
     <ScrollAnimationsProvider enableSmoothScroll={!isIntroOpen}>
