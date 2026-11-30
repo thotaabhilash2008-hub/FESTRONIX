@@ -28,6 +28,7 @@ import {
   sumVerifiedRegistrationRevenue,
 } from '../../lib/revenue';
 import { groupRegistrationsForDisplay, RegistrationDisplayGroup } from '../../lib/registrationDisplay';
+import { downloadParticipantRosterCsv } from '../../lib/participantRosterCsv';
 import {
   FirebaseStaffPaymentService,
   StaffPaymentOrder,
@@ -1241,35 +1242,22 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
 
   // CSV Export Handler
   const handleExportCSV = () => {
-    const headers = ['Entry ID', 'Event Title', 'Participant / Squad', 'Roll / Members', 'Team Name', 'Team Code', 'Email', 'Phone', 'College', 'Format', 'Fee (INR)', 'Payment Status', 'Transaction ID', 'Checked In'];
-    const rows = groupRegistrationsForDisplay(registrations).map(group => {
-      const r = group.representative;
-      return [
-        group.displayId,
-        `"${r.eventTitle.replace(/"/g, '""')}"`,
-        `"${(group.isTeam ? group.teamName || 'Team' : r.leaderName).replace(/"/g, '""')}"`,
-        `"${group.isTeam ? group.members.map(member => `${member.name}${member.rollNumber ? ` (${member.rollNumber})` : ''}`).join('; ') : r.leaderRoll}"`,
-        `"${(group.teamName || 'Solo').replace(/"/g, '""')}"`,
-        group.teamCode || 'N/A',
-        r.leaderEmail,
-        r.leaderPhone,
-        `"${r.leaderCollege.replace(/"/g, '""')}"`,
-        r.format,
-        sumRegistrationRevenueForRows(group.registrations),
-        group.paymentStatus,
-        group.registrations.find(row => row.transactionId)?.transactionId || 'N/A',
-        group.allCheckedIn ? 'YES' : group.anyCheckedIn ? 'PARTIAL' : 'NO'
-      ];
-    });
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `FESTRONIX_2026_MASTER_ROSTER_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const selectedEvent = events.find(event => event.id === selectedRosterEventId);
+    const roster = registrations.filter(registration =>
+      (!selectedRosterEventId || (
+        selectedEvent
+          ? registration.eventId === selectedEvent.id || registration.eventId === selectedEvent.slug || registration.eventTitle === selectedEvent.title
+          : registration.eventId === selectedRosterEventId
+      )) &&
+      (rosterDeptFilter === 'all' || StorageService.resolveDepartmentForRegistration(registration, events) === rosterDeptFilter.toUpperCase()),
+    );
+    const scope = selectedEvent
+      ? selectedEvent.title.replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '')
+      : rosterDeptFilter === 'all' ? 'ALL_EVENTS' : `${rosterDeptFilter}_EVENTS`;
+    downloadParticipantRosterCsv(
+      roster,
+      `FESTRONIX_2026_${scope}_TEAM_ROSTER_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
   };
 
   // Keep the admin workspaces event-scoped even though the live source is one registration stream.
@@ -1733,31 +1721,10 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
   };
 
   const handleExportRosterCSV = () => {
-    const headers = ['Entry ID', 'Event Name', 'Participant / Squad', 'Roll / Members', 'Email', 'College', 'Department / Section', 'Phone', 'Payment Status', 'Gate Checked In'];
-    const rows = groupRegistrationsForDisplay(registrations).map(group => {
-      const r = group.representative;
-      const ev = events.find(e => e.id === r.eventId);
-      return [
-        group.displayId,
-        `"${ev?.title || r.eventTitle || 'Unknown'}"`,
-        `"${(group.isTeam ? group.teamName || 'Team' : r.leaderName || '').replace(/"/g, '""')}"`,
-        `"${group.isTeam ? group.members.map(member => `${member.name}${member.rollNumber ? ` (${member.rollNumber})` : ''}`).join('; ') : r.leaderRoll || ''}"`,
-        r.leaderEmail || '',
-        `"${r.leaderCollege || ''}"`,
-        `"${r.deptSection || r.departmentCode || ''}"`,
-        r.leaderPhone || '',
-        group.paymentStatus,
-        group.allCheckedIn ? 'YES' : group.anyCheckedIn ? 'PARTIAL' : 'NO'
-      ].join(',');
-    });
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `FESTRONIX_2026_MASTER_ROSTER_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadParticipantRosterCsv(
+      registrations,
+      `FESTRONIX_2026_MASTER_TEAM_ROSTER_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
   };
 
   const handleExportAttendanceCSV = () => {
@@ -4715,7 +4682,7 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
                 }}
               >
                 <Download size={15} />
-                <span>Download Participant CSV</span>
+                <span>Download Team Roster CSV</span>
               </button>
             </div>
 
@@ -5160,7 +5127,7 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
                   style={{ padding: '9px 16px', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}
                 >
                   <Download size={15} />
-                  <span>Download Master Roster (CSV)</span>
+                  <span>Download Detailed Team Roster (CSV)</span>
                 </button>
                 <button
                   onClick={handleExportAttendanceCSV}
@@ -5701,7 +5668,7 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
                     style={{ width: '100%', padding: '9px', fontSize: '0.8rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                   >
                     <Download size={14} />
-                    <span>Download Master Roster (CSV)</span>
+                    <span>Download Detailed Team Roster (CSV)</span>
                   </button>
                 </div>
 

@@ -23,6 +23,7 @@ import {
   sumVerifiedRegistrationRevenue,
 } from '../../lib/revenue';
 import { groupRegistrationsForDisplay, RegistrationDisplayGroup } from '../../lib/registrationDisplay';
+import { downloadParticipantRosterCsv } from '../../lib/participantRosterCsv';
 import { TeamRosterModal } from './TeamRosterModal';
 import { Department, FestEvent, Registration, FestStats, PaymentStatus, EventFormat, Announcement, Teammate } from '../../types/festronix';
 import { AdminHeader } from './AdminHeader';
@@ -206,6 +207,7 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
   const [deptRevenueSearch, setDeptRevenueSearch] = useState('');
   const [deptRevenueStatusFilter, setDeptRevenueStatusFilter] = useState<'all' | 'verified' | 'verification_pending' | 'rejected'>('all');
   const [deptRevenueEventFilter, setDeptRevenueEventFilter] = useState<string>('all');
+  const [rosterExportEventId, setRosterExportEventId] = useState<string>('all');
   const [selectedLedgerTeam, setSelectedLedgerTeam] = useState<RegistrationDisplayGroup | null>(null);
 
   // Attendance Check-in Event Filter & Attendee Search
@@ -720,6 +722,20 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const handleExportParticipantRosterCsv = () => {
+    const selectedEvent = visibleEvents.find(event => event.id === rosterExportEventId);
+    const roster = rosterExportEventId === 'all'
+      ? scopedRegistrations
+      : scopedRegistrations.filter(registration => registration.eventId === rosterExportEventId);
+    const scope = selectedEvent
+      ? selectedEvent.title.replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '')
+      : isEventCoord ? 'ASSIGNED_EVENTS' : `${deptCode}_ALL_EVENTS`;
+    downloadParticipantRosterCsv(
+      roster,
+      `FESTRONIX_2026_${scope}_TEAM_ROSTER_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
   };
 
   // Toggle Event Status
@@ -2424,6 +2440,23 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <select
+                  value={rosterExportEventId}
+                  onChange={event => setRosterExportEventId(event.target.value)}
+                  aria-label="Choose an event for participant roster export"
+                  style={{ minWidth: '190px', padding: '9px 10px', borderRadius: '9px', border: '1px solid rgba(56, 189, 248, 0.35)', background: '#132047', color: '#E2E8F0', fontSize: '0.78rem' }}
+                >
+                  <option value="all">All permitted events</option>
+                  {visibleEvents.map(event => <option key={event.id} value={event.id}>{event.title}</option>)}
+                </select>
+                <button
+                  onClick={handleExportParticipantRosterCsv}
+                  className="admin-btn admin-btn-ghost"
+                  style={{ padding: '9px 18px', fontSize: '0.84rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', border: '1px solid rgba(56, 189, 248, 0.45)', color: '#7DD3FC' }}
+                >
+                  <FileSpreadsheet size={16} />
+                  <span>Download Team Roster (CSV)</span>
+                </button>
                 <button
                   onClick={handleExportDeptRevenueCSV}
                   className="admin-btn admin-btn-emerald"
