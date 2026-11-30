@@ -18,6 +18,7 @@ const PAYMENT_ORDER_COLLECTION = 'paymentOrders';
 const MAX_ORDER_ITEMS = 10;
 const ALLOWED_EVENT_STATUSES = new Set(['open', 'upcoming']);
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const BLOCKED_PASS_RECIPIENTS = new Set(['info@vardhaman.org']);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type AnyRecord = Record<string, unknown>;
@@ -39,6 +40,10 @@ function normalizePhone(value: unknown): string {
 
 function normalizeEmail(value: unknown): string {
   return clean(value, 180).toLowerCase();
+}
+
+function isBlockedPassRecipient(value: unknown): boolean {
+  return BLOCKED_PASS_RECIPIENTS.has(normalizeEmail(value));
 }
 
 function eventDeadlineMillis(value: unknown): number | null {
@@ -152,6 +157,9 @@ function validateParticipant(item: CleanItem, event: AnyRecord): void {
   if (!item.leaderName || !EMAIL_PATTERN.test(item.leaderEmail) || !normalizePhone(item.leaderPhone) || !item.leaderCollege || !item.leaderRoll) {
     throw new Error(`Complete the leader name, valid email, phone, college/institution, and roll number for ${title} before payment.`);
   }
+  if (isBlockedPassRecipient(item.leaderEmail)) {
+    throw new Error('Use the participant\'s own email address for pass delivery; this shared mailbox cannot receive FESTRONIX passes.');
+  }
   if (!['individual', 'duo', 'team'].includes(item.format) || item.format !== event.format) {
     throw new Error(`${title} no longer supports the selected registration format.`);
   }
@@ -159,6 +167,9 @@ function validateParticipant(item: CleanItem, event: AnyRecord): void {
   for (const member of item.teammates) {
     if (!member.name || !EMAIL_PATTERN.test(member.email) || !normalizePhone(member.phone) || !member.college || !member.rollNumber) {
       throw new Error(`Every teammate for ${title} must have a name, valid email, phone, college/institution, and roll number.`);
+    }
+    if (isBlockedPassRecipient(member.email)) {
+      throw new Error('Use each teammate\'s own email address for pass delivery; this shared mailbox cannot receive FESTRONIX passes.');
     }
   }
   const rolls = [item.leaderRoll, ...item.teammates.map(member => member.rollNumber)];
@@ -1078,6 +1089,14 @@ async function sendPassEmail(db: FirebaseFirestore.Firestore, deliveryToken: str
   const passUrl = `${site}/passes?registration=${encodeURIComponent(displayId)}`;
   const sender = parseSender(REGISTRATION_MAIL_FROM.value());
   const recipient = clean(delivery.recipient_email, 180) || clean(registration.leader_email, 180);
+  if (isBlockedPassRecipient(recipient)) {
+    await deliveryRef.update({
+      status: 'failed',
+      last_error: 'This shared mailbox is blocked for FESTRONIX pass delivery. Use the participant\'s own email address.',
+      updated_at: new Date().toISOString(),
+    });
+    return false;
+  }
   if (!BREVO_API_KEY.value() || !sender || !EMAIL_PATTERN.test(recipient)) {
     await deliveryRef.update({ status: 'failed', last_error: 'Pass email provider or verified sender is not configured.', updated_at: new Date().toISOString() });
     return false;
@@ -1273,6 +1292,10 @@ export const resendRegistrationPassEmail = onRequest({
     const email = normalizeEmail(body.email);
     if (!displayId || !EMAIL_PATTERN.test(email)) {
       sendJson(response, 400, { success: false, sent: false, error: 'Enter the pass ID and attendee email used during registration.' });
+      return;
+    }
+    if (isBlockedPassRecipient(email)) {
+      sendJson(response, 400, { success: false, sent: false, error: 'Use the participant\'s own email address for pass delivery; this shared mailbox cannot receive FESTRONIX passes.' });
       return;
     }
 
