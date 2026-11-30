@@ -2031,9 +2031,8 @@ export const updateStaffEvent = onCall({ enforceAppCheck: false }, async request
   }
   const context = await loadStaffContext(uid, request.auth?.token?.email);
   const patchInput = input as Record<string, unknown>;
-  if (patchInput.id || patchInput.registeredCount !== undefined || patchInput.approvalStatus !== undefined ||
-      patchInput.departmentCode !== undefined || patchInput.clusterCode !== undefined) {
-    throw new HttpsError('invalid-argument', 'Event identity, registration count, approval, department, and cluster are server-managed.');
+  if (patchInput.id || patchInput.registeredCount !== undefined || patchInput.approvalStatus !== undefined) {
+    throw new HttpsError('invalid-argument', 'Event identity, registration count, and approval are server-managed.');
   }
   const patch: Record<string, unknown> = {};
   if (Object.hasOwn(patchInput, 'status')) {
@@ -2057,6 +2056,34 @@ export const updateStaffEvent = onCall({ enforceAppCheck: false }, async request
     if (!snapshot.exists) throw new HttpsError('not-found', 'The event was not found.');
     const current = snapshot.data() as Record<string, unknown>;
     if (!canManageEvent(context, eventId, current)) throw new HttpsError('permission-denied', 'This account cannot edit this event.');
+    if (patchInput.departmentCode !== undefined || patchInput.clusterCode !== undefined) {
+      const nextDepartmentCode = patchInput.departmentCode === undefined
+        ? (textField(current.department_code) || '').toUpperCase()
+        : (textField(patchInput.departmentCode) || '').toUpperCase();
+      const nextClusterCode = patchInput.clusterCode === undefined
+        ? (textField(current.cluster_code) || '').toUpperCase()
+        : (textField(patchInput.clusterCode) || '').toUpperCase();
+      if (!nextDepartmentCode) throw new HttpsError('invalid-argument', 'Choose an event department.');
+      if (nextDepartmentCode === 'CSE' && !CSE_CLUSTERS.has(nextClusterCode)) {
+        throw new HttpsError('failed-precondition', 'Choose a valid CSE cluster for this event.');
+      }
+      if (nextDepartmentCode !== 'CSE' && nextClusterCode) {
+        throw new HttpsError('invalid-argument', 'Only CSE events may have a CSE cluster.');
+      }
+      const currentDepartmentCode = (textField(current.department_code) || '').toUpperCase();
+      const currentClusterCode = (textField(current.cluster_code) || '').toUpperCase();
+      const reassignmentRequested = nextDepartmentCode !== currentDepartmentCode || nextClusterCode !== currentClusterCode;
+      if (reassignmentRequested && !GLOBAL_ROLES.has(context.role)) {
+        throw new HttpsError('permission-denied', 'Only central administrators may reassign an event department or CSE cluster.');
+      }
+      const departmentSnapshot = await transaction.get(
+        context.db.collection('departments').where('code', '==', nextDepartmentCode).limit(1),
+      );
+      if (departmentSnapshot.empty) throw new HttpsError('failed-precondition', 'The selected department is not available. Refresh the department list and try again.');
+      patch.department_id = departmentSnapshot.docs[0].id;
+      patch.department_code = nextDepartmentCode;
+      patch.cluster_code = nextClusterCode || null;
+    }
     if (Object.hasOwn(patchInput, 'status') && patchInput.status !== current.status) {
       const departmentCloseAllowed = DEPARTMENT_ROLES.has(context.role)
         && patchInput.status === 'closed'
