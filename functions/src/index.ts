@@ -533,12 +533,17 @@ export const createStaffSpotRegistration = onCall({
   const eventSnapshot = await eventRef.get();
   if (!eventSnapshot.exists) throw new HttpsError('not-found', 'The selected event was not found.');
   const event = eventSnapshot.data() as Record<string, unknown>;
+  const hasGlobalSpotAccess = GLOBAL_ROLES.has(context.role);
   if (!canReadStaffEvent(context.roleRecord, eventId, event, new Set(context.assignedEventIds))) {
     throw new HttpsError('permission-denied', 'This event is outside your department or assigned-event scope.');
   }
   const eventDeadline = event.deadline && typeof event.deadline === 'string' ? Date.parse(event.deadline) : NaN;
-  if (event.is_deleted === true || event.deleted_at || event.approval_status !== 'approved' || !['open', 'upcoming'].includes(String(event.status)) ||
-      (Number.isFinite(eventDeadline) && eventDeadline < Date.now())) {
+  const eventIsPubliclyOpen = ['open', 'upcoming'].includes(String(event.status)) &&
+    !(Number.isFinite(eventDeadline) && eventDeadline < Date.now());
+  // Central administrators may reconcile a paid on-venue entry after public
+  // registration closes. Deleted or unapproved events are never eligible.
+  if (event.is_deleted === true || event.deleted_at || event.approval_status !== 'approved' ||
+      (!hasGlobalSpotAccess && !eventIsPubliclyOpen)) {
     throw new HttpsError('failed-precondition', 'This event is not accepting spot registrations.');
   }
   const format = textField(raw.format) || textField(event.format) || 'individual';
@@ -617,8 +622,10 @@ export const createStaffSpotRegistration = onCall({
       throw new HttpsError('permission-denied', 'This event is outside your department or assigned-event scope.');
     }
     const freshDeadline = Date.parse(firestoreTimestampText(fresh.deadline) || '');
-    if (fresh.approval_status !== 'approved' || fresh.is_deleted === true || fresh.deleted_at || !['open', 'upcoming'].includes(String(fresh.status)) ||
-        (Number.isFinite(freshDeadline) && freshDeadline < Date.now())) {
+    const freshEventIsPubliclyOpen = ['open', 'upcoming'].includes(String(fresh.status)) &&
+      !(Number.isFinite(freshDeadline) && freshDeadline < Date.now());
+    if (fresh.approval_status !== 'approved' || fresh.is_deleted === true || fresh.deleted_at ||
+        (!hasGlobalSpotAccess && !freshEventIsPubliclyOpen)) {
       throw new HttpsError('failed-precondition', 'This event is no longer accepting spot registrations.');
     }
     if (String(fresh.format) !== format || Number(fresh.fee) !== fee) throw new HttpsError('failed-precondition', 'Event registration rules changed. Refresh and retry.');

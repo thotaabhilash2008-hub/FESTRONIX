@@ -44,6 +44,7 @@ import { AdminHeroBanner } from './AdminHeroBanner';
 import { AdminKpiCards } from './AdminKpiCards';
 import { SponsorManagerTab } from './SponsorManagerTab';
 import { EventOverviewGrid, EventOverviewItem } from './EventOverviewGrid';
+import { CentralSpotRegistrationModal } from './CentralSpotRegistrationModal';
 
 interface DeanDashboardProps {
   adminUser: AdminUser;
@@ -156,6 +157,7 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
   const [activeTab, setActiveTab] = useState<AdminNavTab>('dashboard');
   const [globalSearch, setGlobalSearch] = useState('');
   const [selectedTimeScope, setSelectedTimeScope] = useState<'day' | 'week' | 'month' | 'year'>('day');
+  const [isSpotRegistrationOpen, setIsSpotRegistrationOpen] = useState(false);
   
   const [stats, setStats] = useState<FestStats>(() => isFirebaseConfigured ? EMPTY_STATS : StorageService.getStats());
   const [paymentOrders, setPaymentOrders] = useState<StaffPaymentOrder[]>([]);
@@ -1960,6 +1962,15 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
                   <span style={{ fontSize: '0.68rem', background: 'rgba(56, 189, 248, 0.2)', color: '#38BDF8', padding: '1px 7px', borderRadius: '9999px', fontWeight: 800 }}>
                     {events.length}
                   </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsSpotRegistrationOpen(true)}
+                  className="admin-action-chip-item"
+                >
+                  <UserPlus size={15} color="#34D399" />
+                  <span>Spot Registration</span>
                 </button>
 
                 <button
@@ -8260,6 +8271,14 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
           error={eventDeleteError}
           onConfirm={() => void confirmDeleteEvent()}
           onCancel={() => { setEventPendingDelete(null); setEventDeleteError(null); }}
+        />
+      )}
+      {isSpotRegistrationOpen && (
+        <CentralSpotRegistrationModal
+          events={events}
+          staffName={adminUser.fullName || adminUser.email || 'Central Administration'}
+          onClose={() => setIsSpotRegistrationOpen(false)}
+          onCreated={() => refreshAllData()}
         />
       )}
       </div>
