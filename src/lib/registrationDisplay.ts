@@ -67,7 +67,23 @@ export function groupRegistrationsForDisplay(registrations: Registration[]): Reg
 
   return registrations.reduce<RegistrationDisplayGroup[]>((result, registration) => {
     const identity = teamIdentity(registration);
-    if (!identity || result.some(group => group.key === identity)) return result;
+    if (!identity) {
+      const members = collectMembers([registration]);
+      result.push({
+        key: `pass:${registration.id}`,
+        registrations: [registration],
+        representative: registration,
+        isTeam: false,
+        displayId: registration.id,
+        memberCount: members.length || 1,
+        members,
+        paymentStatus: String(registration.paymentStatus || ''),
+        allCheckedIn: registration.checkedIn,
+        anyCheckedIn: registration.checkedIn,
+      });
+      return result;
+    }
+    if (result.some(group => group.key === identity)) return result;
 
     const rows = grouped.get(identity) || [registration];
     const statuses = [...new Set(rows.map(row => String(row.paymentStatus || '')))];
