@@ -57,6 +57,9 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
   // Their department is account metadata and must not widen their portal data.
   const isEventCoord = adminUser.role === 'event_coordinator' || adminUser.role === 'faculty_coord' || adminUser.role === 'student_coord';
   const isDeptChief = adminUser.role === 'dept_chief_coordinator' || adminUser.role === 'dept_coordinator';
+  // Spot registrations are always server-authorized against the selected event.
+  // Event coordinators may use the desk only for their explicit assignments.
+  const canCreateSpotRegistration = isDeptChief || isEventCoord;
   const scopeDisplayName = isEventCoord
     ? 'Assigned Events'
     : !deptCode
@@ -954,13 +957,27 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
   };
 
   // Spot Registration Handler (8.1 • Create spot registrations on fest day)
-  const handleCreateSpotRegistration = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isDeptChief) {
-      window.alert('Only the department coordinator can create spot registrations.');
+  const openSpotRegistration = () => {
+    const firstEligibleEvent = visibleEvents.find(event => !getEventRegistrationBlockReason(event));
+    if (!firstEligibleEvent) {
+      window.alert('There are no open assigned events available for spot registration.');
       return;
     }
-    const targetEvt = events.find(ev => ev.id === spotEventId) || visibleEvents[0];
+    setSpotEventId(currentEventId =>
+      visibleEvents.some(event => event.id === currentEventId && !getEventRegistrationBlockReason(event))
+        ? currentEventId
+        : firstEligibleEvent.id
+    );
+    setIsSpotRegOpen(true);
+  };
+
+  const handleCreateSpotRegistration = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canCreateSpotRegistration) {
+      window.alert('Only an assigned event coordinator or department coordinator can create spot registrations.');
+      return;
+    }
+    const targetEvt = visibleEvents.find(event => event.id === spotEventId) || visibleEvents[0];
     if (!targetEvt || !spotLeaderName.trim() || !spotLeaderRoll.trim()) {
       alert('Please fill out attendee name and roll number.');
       return;
@@ -1850,6 +1867,17 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
               >
                 <Plus size={16} />
                 <span>+ Add Department Event</span>
+              </button>
+            )}
+            {canCreateSpotRegistration && (
+              <button
+                type="button"
+                onClick={openSpotRegistration}
+                className="admin-btn admin-btn-emerald"
+                style={{ padding: '8px 18px', fontSize: '0.82rem', fontWeight: 700 }}
+              >
+                <UserPlus size={16} />
+                <span>Spot Registration</span>
               </button>
             )}
           </div>
@@ -3661,7 +3689,7 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
       )}
 
       {/* Spot Registration Modal (8.1 Create spot registrations on fest day) */}
-      {isSpotRegOpen && isDeptChief && (
+      {isSpotRegOpen && canCreateSpotRegistration && (
         <div
           style={{
             position: 'fixed',
@@ -3700,7 +3728,7 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
                     Create Fest Day Spot Registration
                   </h4>
                   <p style={{ fontSize: '0.74rem', color: '#A8B3C2', margin: 0 }}>
-                    Issue instant delegate pass & verified ticket at {deptCode} registration desk
+                    Issue an instant delegate pass and verified ticket for an assigned event
                   </p>
                 </div>
               </div>
@@ -3982,7 +4010,7 @@ export const DeptCoordinatorDashboard: React.FC<DeptCoordinatorDashboardProps> =
               Spot Registration Complete!
             </h3>
             <p style={{ fontSize: '0.78rem', color: '#A8B3C2', margin: '0 0 16px' }}>
-              Pass successfully generated and added to {deptCode} roster.
+              Pass successfully generated and added to the selected event roster.
             </p>
 
             <div style={{ background: 'rgba(16, 26, 53, 0.9)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(220, 227, 229, 0.15)', textAlign: 'left', marginBottom: '18px' }}>
