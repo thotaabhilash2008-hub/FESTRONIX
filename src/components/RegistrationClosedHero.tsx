@@ -1,5 +1,5 @@
 import React from 'react';
-import { CircleCheck, Ticket } from 'lucide-react';
+import { Award, CircleCheck, Ticket } from 'lucide-react';
 import { Festronix3DTitle } from './Festronix3DTitle';
 
 export const RegistrationClosedHero: React.FC = () => (
@@ -84,6 +84,28 @@ export const RegistrationClosedHero: React.FC = () => (
       >
         <Ticket size={19} aria-hidden="true" />
         Find your pass
+      </a>
+
+      <a
+        href="/certificate"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '9px',
+          minHeight: '44px',
+          padding: '0 20px',
+          borderRadius: '11px',
+          color: '#BAE6FD',
+          background: 'rgba(15, 23, 42, 0.86)',
+          border: '1px solid rgba(56, 189, 248, 0.38)',
+          fontSize: '0.92rem',
+          fontWeight: 750,
+          textDecoration: 'none',
+        }}
+      >
+        <Award size={18} aria-hidden="true" />
+        Find your certificate
       </a>
 
       <div

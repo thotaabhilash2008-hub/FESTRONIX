@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { RegistrationClosedHero } from './components/RegistrationClosedHero';
+import { CertificatePage } from './components/CertificatePage';
 import { PaymentRecoveryTicker } from './components/PaymentRecoveryTicker';
 import { GlitchOpeningHeroSection } from './components/GlitchOpeningHeroSection';
 import { EventsGlimpseSection } from './components/EventsGlimpseSection';
@@ -131,6 +132,12 @@ export const App: React.FC = () => {
     return path === '/passes' || path === '/passes/';
   };
 
+  const checkIsCertificatePage = () => {
+    if (typeof window === 'undefined') return false;
+    const path = window.location.pathname.toLowerCase();
+    return path === '/certificate' || path === '/certificate/';
+  };
+
   const getRegistrationSlug = () => {
     if (typeof window === 'undefined') return '';
     const match = window.location.pathname.match(/^\/register\/([^/]+)\/?$/i);
@@ -194,6 +201,7 @@ export const App: React.FC = () => {
   };
 
   const [isPassesPageOpen, setIsPassesPageOpen] = useState<boolean>(checkIsPassesPage);
+  const [isCertificatePageOpen, setIsCertificatePageOpen] = useState<boolean>(checkIsCertificatePage);
   const [isAllEventsPageOpen, setIsAllEventsPageOpen] = useState<boolean>(checkIsAllEventsPage);
   const [isPrivacyPageOpen, setIsPrivacyPageOpen] = useState<boolean>(checkIsPrivacyPage);
   const [isTermsPageOpen, setIsTermsPageOpen] = useState<boolean>(checkIsTermsPage);
@@ -225,7 +233,7 @@ export const App: React.FC = () => {
   // the initial route and content for bandwidth or startup time.
   useEffect(() => {
     if (
-      isIntroOpen || isAdminView || isSponsorsPageOpen || isPassesPageOpen ||
+      isIntroOpen || isAdminView || isSponsorsPageOpen || isPassesPageOpen || isCertificatePageOpen ||
       isAllEventsPageOpen || isPrivacyPageOpen || isTermsPageOpen ||
       isRefundPageOpen || isRegistrationPageOpen || isKineticStageReady
     ) return;
@@ -237,6 +245,7 @@ export const App: React.FC = () => {
     isAdminView,
     isSponsorsPageOpen,
     isPassesPageOpen,
+    isCertificatePageOpen,
     isAllEventsPageOpen,
     isPrivacyPageOpen,
     isTermsPageOpen,
@@ -346,6 +355,7 @@ export const App: React.FC = () => {
       setIsAdminView(checkIsAdmin());
       setIsSponsorsPageOpen(checkIsSponsorsPage());
       setIsPassesPageOpen(checkIsPassesPage());
+      setIsCertificatePageOpen(checkIsCertificatePage());
       setIsAllEventsPageOpen(checkIsAllEventsPage());
       setIsPrivacyPageOpen(checkIsPrivacyPage());
       setIsTermsPageOpen(checkIsTermsPage());
@@ -388,6 +398,7 @@ export const App: React.FC = () => {
     window.history.pushState(null, '', '/');
     window.location.hash = '';
     setIsPassesPageOpen(false);
+    setIsCertificatePageOpen(false);
     setIsAllEventsPageOpen(false);
     setIsRegistrationPageOpen(false);
     setIsPrivacyPageOpen(false);
@@ -627,6 +638,10 @@ export const App: React.FC = () => {
         />
       </Suspense>
     );
+  }
+
+  if (isCertificatePageOpen) {
+    return <CertificatePage onBack={navigateHome} />;
   }
 
   if (!COMING_SOON_ONLY && isRegistrationPageOpen) {

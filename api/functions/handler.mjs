@@ -3,11 +3,11 @@ import * as firebaseHandlers from '../../functions/lib/index.js';
 const callableFunctions = new Set([
   'approveStaffEvent', 'checkInStaffRegistration', 'closeStaffEvent', 'createFreeRegistrations', 'createStaffEvent',
   'createStaffSpotRegistration', 'deleteStaffEvent', 'findPublicTeam',
-  'getStaffAccess', 'getStaffEvent', 'listPublicAnnouncements', 'listPublicDepartments', 'listPublicEvents',
+  'getStaffAccess', 'getStaffEvent', 'listPublicAnnouncements', 'listPublicDepartments', 'listPublicEvents', 'lookupPublicCertificates',
   'listPublicSponsorProfiles', 'listStaffEvents', 'listStaffPaymentOrders', 'listStaffRazorpayRefundOrders',
   'listStaffRegistrations', 'listStaffTeams', 'manageAnnouncement', 'manageDepartment',
   'manageSponsorProfile', 'manageStaffAccount',
-  'reviewStaffRegistrationPayment', 'toggleStaffCheckIn', 'updateStaffEvent',
+  'reviewStaffRegistrationPayment', 'toggleStaffCheckIn', 'updateStaffEvent', 'manageEventCertificates',
 ]);
 
 const httpFunctions = new Set([

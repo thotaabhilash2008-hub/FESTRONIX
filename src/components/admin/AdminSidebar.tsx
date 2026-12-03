@@ -15,7 +15,8 @@ import {
   Briefcase,
   Menu,
   X,
-  TrendingUp
+  TrendingUp,
+  Award
 } from 'lucide-react';
 
 export type AdminNavTab =
@@ -30,6 +31,7 @@ export type AdminNavTab =
   | 'roster'
   | 'reports'
   | 'structure'
+  | 'certificates'
   | 'users';
 
 interface AdminSidebarProps {
@@ -65,6 +67,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     },
     { id: 'coordinators' as AdminNavTab, label: 'Event Coordinators', icon: Users },
     { id: 'roster' as AdminNavTab, label: 'Participants', icon: Layers },
+    { id: 'certificates' as AdminNavTab, label: 'Certificates', icon: Award },
     { id: 'reports' as AdminNavTab, label: 'Analytics & Reports', icon: BarChart3 },
     { id: 'structure' as AdminNavTab, label: 'User Management', icon: UserCog }
   ];

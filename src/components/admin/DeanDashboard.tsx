@@ -45,6 +45,7 @@ import { AdminKpiCards } from './AdminKpiCards';
 import { SponsorManagerTab } from './SponsorManagerTab';
 import { EventOverviewGrid, EventOverviewItem } from './EventOverviewGrid';
 import { CentralSpotRegistrationModal } from './CentralSpotRegistrationModal';
+import { CertificateManager } from './CertificateManager';
 
 interface DeanDashboardProps {
   adminUser: AdminUser;
@@ -5089,6 +5090,10 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
               </div>
             </div>
           </div>
+        )}
+
+        {activeTab === 'certificates' && (
+          <CertificateManager events={events} registrations={registrations} />
         )}
 
         {/* TAB: ANALYTICS & INSTITUTIONAL REPORTS */}
