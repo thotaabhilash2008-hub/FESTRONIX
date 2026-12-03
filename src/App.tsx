@@ -2,7 +2,6 @@ import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { RegistrationClosedHero } from './components/RegistrationClosedHero';
-import { CertificatePage } from './components/CertificatePage';
 import { PaymentRecoveryTicker } from './components/PaymentRecoveryTicker';
 import { GlitchOpeningHeroSection } from './components/GlitchOpeningHeroSection';
 import { EventsGlimpseSection } from './components/EventsGlimpseSection';
@@ -12,6 +11,7 @@ import { FullscreenIntro } from './components/FullscreenIntro';
 const EventDetailModal = lazy(() => import('./components/EventDetailModal').then(module => ({ default: module.EventDetailModal })));
 const RegistrationModal = lazy(() => import('./components/RegistrationModal').then(module => ({ default: module.RegistrationModal })));
 const DigitalPassModal = lazy(() => import('./components/DigitalPassModal').then(module => ({ default: module.DigitalPassModal })));
+const CertificatePage = lazy(() => import('./components/CertificatePage').then(module => ({ default: module.CertificatePage })));
 const AdminPortal = lazy(() => import('./components/admin/AdminPortal').then(module => ({ default: module.AdminPortal })));
 const PublicSponsorsPage = lazy(() => import('./components/PublicSponsorsPage').then(module => ({ default: module.PublicSponsorsPage })));
 const AllEventsPage = lazy(() => import('./components/AllEventsPage'));
@@ -641,7 +641,11 @@ export const App: React.FC = () => {
   }
 
   if (isCertificatePageOpen) {
-    return <CertificatePage onBack={navigateHome} />;
+    return (
+      <Suspense fallback={null}>
+        <CertificatePage onBack={navigateHome} />
+      </Suspense>
+    );
   }
 
   if (!COMING_SOON_ONLY && isRegistrationPageOpen) {

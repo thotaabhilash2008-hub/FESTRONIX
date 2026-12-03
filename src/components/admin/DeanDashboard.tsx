@@ -5093,7 +5093,7 @@ export const DeanDashboard: React.FC<DeanDashboardProps> = ({ adminUser, onLogou
         )}
 
         {activeTab === 'certificates' && (
-          <CertificateManager events={events} registrations={registrations} />
+          <CertificateManager />
         )}
 
         {/* TAB: ANALYTICS & INSTITUTIONAL REPORTS */}
