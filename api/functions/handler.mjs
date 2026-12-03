@@ -3,7 +3,7 @@ import * as firebaseHandlers from '../../functions/lib/index.js';
 const callableFunctions = new Set([
   'approveStaffEvent', 'checkInStaffRegistration', 'closeStaffEvent', 'createFreeRegistrations', 'createStaffEvent',
   'createStaffSpotRegistration', 'deleteStaffEvent', 'findPublicTeam',
-  'getStaffAccess', 'getStaffEvent', 'issueFestivalCertificates', 'listPublicAnnouncements', 'listPublicDepartments', 'listPublicEvents', 'lookupFestivalCertificate',
+  'getFestivalCertificateArchiveRoster', 'getStaffAccess', 'getStaffEvent', 'issueFestivalCertificates', 'listPublicAnnouncements', 'listPublicDepartments', 'listPublicEvents', 'lookupFestivalCertificate', 'sendTestCertificateEmail',
   'listPublicSponsorProfiles', 'listStaffEvents', 'listStaffPaymentOrders', 'listStaffRazorpayRefundOrders',
   'listStaffRegistrations', 'listStaffTeams', 'manageAnnouncement', 'manageDepartment',
   'manageSponsorProfile', 'manageStaffAccount',

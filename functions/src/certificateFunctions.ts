@@ -1,11 +1,18 @@
 import { createHash } from 'node:crypto';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { getFirestore } from 'firebase-admin/firestore';
+import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { renderCertificateEmailHtml } from './certificateEmailTemplate';
 
 const GLOBAL_ADMIN_ROLES = new Set(['super_admin', 'dean_sac', 'connect_club', 'vencorpia']);
 const MAX_FEST_REGISTRATIONS = 20_000;
 const MAX_BATCH_WRITES = 400;
 const FESTIVAL_ISSUE_SCOPE = 'festival_unique_roll';
+const CERTIFICATE_TEST_RECIPIENT = 'dhanushmathe@gmail.com';
+const BREVO_API_KEY = defineSecret('BREVO_API_KEY');
+const REGISTRATION_MAIL_FROM = defineString('REGISTRATION_MAIL_FROM', { default: '' });
+const PUBLIC_SITE_URL = defineString('PUBLIC_SITE_URL', { default: 'https://festronix.com' });
 const NAME_PATTERN = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .,'’&()-]*$/u;
 
 function clean(value: unknown, max = 180): string {
@@ -45,6 +52,76 @@ async function requireCentralAdmin(uid: string) {
   if (!centralRole) throw new HttpsError('permission-denied', 'Only active central administrators can issue participation certificates.');
   return { db, role: clean(centralRole.get('role')).toLowerCase() };
 }
+
+export const sendTestCertificateEmail = onCall({
+  enforceAppCheck: false,
+  region: 'asia-south1',
+  timeoutSeconds: 60,
+  memory: '512MiB',
+  secrets: [BREVO_API_KEY],
+}, async request => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in with a central administrator account.');
+  await requireCentralAdmin(uid);
+
+  // This preview is fixed to the administrator's explicitly requested address.
+  const recipient = CERTIFICATE_TEST_RECIPIENT;
+  if (recipient.toLowerCase() === 'info@vardhaman.org') {
+    throw new HttpsError('failed-precondition', 'This mailbox is blocked from all FESTRONIX certificate email.');
+  }
+  const senderValue = clean(REGISTRATION_MAIL_FROM.value(), 240);
+  const senderMatch = senderValue.match(/^(.*?)\s*<([^<>\s]+@[^<>\s]+)>$/);
+  const senderEmail = senderMatch?.[2] || senderValue;
+  const sender = { name: senderMatch?.[1]?.trim() || 'FESTRONIX 2026', email: senderEmail };
+  if (!BREVO_API_KEY.value() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) {
+    throw new HttpsError('failed-precondition', 'The FESTRONIX email provider or verified sender is not configured.');
+  }
+
+  const participantName = 'Dhanush Mathe';
+  const site = PUBLIC_SITE_URL.value().replace(/\/$/, '');
+  const downloadUrl = `${site}/certificate`;
+  const templateResponse = await fetch(`${site}/certificates/Participation.pdf`, { signal: AbortSignal.timeout(15_000) });
+  if (!templateResponse.ok) throw new HttpsError('unavailable', 'The official participation certificate template is not available.');
+  const template = await PDFDocument.load(await templateResponse.arrayBuffer());
+  const page = template.getPage(0);
+  const font = await template.embedFont(StandardFonts.HelveticaBold);
+  const nameWidth = 416.1;
+  const fontSize = Math.min(25, nameWidth / font.widthOfTextAtSize(participantName, 1));
+  if (fontSize < 11) throw new HttpsError('failed-precondition', 'The preview name cannot fit on the certificate.');
+  const textWidth = font.widthOfTextAtSize(participantName, fontSize);
+  page.drawText(participantName, {
+    x: (page.getWidth() - textWidth) / 2,
+    y: page.getHeight() - 283.9 + 9,
+    size: fontSize,
+    font,
+    color: rgb(0.08, 0.08, 0.08),
+    maxWidth: nameWidth,
+  });
+  const certificateBytes = await template.save({ useObjectStreams: false });
+  const htmlContent = renderCertificateEmailHtml({ participantName, downloadUrl });
+  const textContent = [
+    `Hello ${participantName},`, '',
+    'Your FESTRONIX 2026 participation certificate is ready.',
+    `View and download your certificate: ${downloadUrl}`,
+    '', 'Thank you for being part of FESTRONIX 2026.',
+  ].join('\n');
+
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { accept: 'application/json', 'api-key': BREVO_API_KEY.value(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sender,
+      to: [{ email: recipient, name: participantName }],
+      subject: 'Your FESTRONIX 2026 participation certificate',
+      textContent,
+      htmlContent,
+      attachment: [{ name: 'FESTRONIX-Participation-Certificate-Preview.pdf', content: Buffer.from(certificateBytes).toString('base64') }],
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new HttpsError('unavailable', 'The certificate preview email was rejected by the email provider.');
+  return { sent: true, recipient };
+});
 
 export const issueFestivalCertificates = onCall({
   enforceAppCheck: false,
@@ -120,6 +197,7 @@ export const issueFestivalCertificates = onCall({
       batch.set(certificateRefs[index + offset], {
         participant_name: person.name,
         participant_name_lookup: person.nameLookup,
+        participant_roll: person.roll,
         issue_scope: FESTIVAL_ISSUE_SCOPE,
         status: 'issued',
         issued_at: now,
@@ -188,6 +266,99 @@ export const issueFestivalCertificates = onCall({
     skipped: registrations.length - eligible.length,
     unconfirmedPaymentCount,
     invalidParticipantDetailsCount,
+  };
+});
+
+export const getFestivalCertificateArchiveRoster = onCall({
+  enforceAppCheck: false,
+  timeoutSeconds: 120,
+  memory: '512MiB',
+}, async request => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in with a central administrator account.');
+  const { db } = await requireCentralAdmin(uid);
+  const [registrationSnapshot, certificateSnapshot] = await Promise.all([
+    db.collection('registrations').limit(MAX_FEST_REGISTRATIONS + 1).get(),
+    db.collection('certificates').where('issue_scope', '==', FESTIVAL_ISSUE_SCOPE).where('status', '==', 'issued').get(),
+  ]);
+  if (registrationSnapshot.size > MAX_FEST_REGISTRATIONS) {
+    throw new HttpsError('resource-exhausted', 'The registration count is above the archive limit.');
+  }
+
+  // Historical certificate documents did not store their roll. Rebuild the
+  // mapping from all registrations (including past statuses) using the same
+  // hashed roll document ID, then fall back to an exact unique participant
+  // name match among confirmed registrations. Use persisted rolls in future.
+  const rollByCertificateId = new Map<string, string>();
+  const rollsByParticipantName = new Map<string, Set<string>>();
+  for (const registration of registrationSnapshot.docs) {
+    const roll = normalizeRoll(registration.get('leader_roll'));
+    if (hasUsableRoll(roll)) {
+      rollByCertificateId.set(hash(`participant:${roll}`), roll);
+      const name = normalizeName(registration.get('leader_name'));
+      const rolls = rollsByParticipantName.get(name) || new Set<string>();
+      rolls.add(roll);
+      rollsByParticipantName.set(name, rolls);
+    }
+  }
+
+  const certificates: Array<{ roll: string; participantName: string }> = [];
+  const unresolved: Array<{ certificateId: string; roll: string; participantName: string }> = [];
+  for (const certificate of certificateSnapshot.docs) {
+    const participantName = clean(certificate.get('participant_name'), 120);
+    const roll = normalizeRoll(certificate.get('participant_roll')) ||
+      rollByCertificateId.get(certificate.id) ||
+      (() => {
+        const matches = rollsByParticipantName.get(normalizeName(participantName));
+        return matches?.size === 1 ? Array.from(matches)[0] : '';
+      })();
+    if (!participantName || !NAME_PATTERN.test(normalizeName(participantName))) {
+      unresolved.push({ certificateId: certificate.id, roll: '', participantName: participantName || 'Unnamed participant' });
+      continue;
+    }
+    if (!hasUsableRoll(roll)) {
+      unresolved.push({ certificateId: certificate.id, roll, participantName });
+      continue;
+    }
+    certificates.push({ roll, participantName });
+  }
+
+  // Some older team registrations kept a member's roll only in the roster
+  // collection. Use that exact stored value only for a unique exact-name match.
+  // This also preserves malformed historical values as entered, without
+  // guessing missing characters or borrowing the team leader's roll.
+  const resolvedCertificateIds = new Set<string>();
+  if (unresolved.length) {
+    const memberSnapshot = await db.collection('registrationMembers').get();
+    const memberRollsByName = new Map<string, Set<string>>();
+    memberSnapshot.docs.forEach(member => {
+      const name = normalizeName(member.get('name'));
+      const roll = clean(member.get('roll_number'), 80).normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '').toUpperCase();
+      if (!name || !roll || !/^[\p{L}\p{N}]+$/u.test(roll)) return;
+      const rolls = memberRollsByName.get(name) || new Set<string>();
+      rolls.add(roll);
+      memberRollsByName.set(name, rolls);
+    });
+    unresolved.forEach(certificate => {
+      const memberRolls = memberRollsByName.get(normalizeName(certificate.participantName));
+      const roll = certificate.roll || (memberRolls?.size === 1 ? Array.from(memberRolls)[0] : '');
+      if (roll) {
+        certificates.push({ roll, participantName: certificate.participantName });
+        resolvedCertificateIds.add(certificate.certificateId);
+      }
+    });
+  }
+
+  const unmatchedParticipants = unresolved
+    .filter(certificate => !resolvedCertificateIds.has(certificate.certificateId))
+    .map(certificate => certificate.participantName);
+  certificates.sort((left, right) => left.roll.localeCompare(right.roll));
+  return {
+    issuedCount: certificateSnapshot.size,
+    matchedCount: certificates.length,
+    unmatchedCount: unmatchedParticipants.length,
+    unmatchedParticipants,
+    certificates,
   };
 });
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Award, CheckCircle2, LoaderCircle, Send } from 'lucide-react';
+import { Zip, ZipPassThrough } from 'fflate';
+import { Award, CheckCircle2, Download, LoaderCircle, Send } from 'lucide-react';
 import { createCertificatePdfBlob, createParticipationCertificate } from '../../lib/createParticipationCertificate';
 import { CertificateIssueResult, FirebaseCertificateService } from '../../services/firebaseCertificateService';
 
@@ -7,6 +8,7 @@ export const CertificateManager: React.FC = () => {
   const [previewUrl, setPreviewUrl] = useState('');
   const [loadingPreview, setLoadingPreview] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [archiveProgress, setArchiveProgress] = useState<{ done: number; total: number } | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
@@ -45,6 +47,124 @@ export const CertificateManager: React.FC = () => {
     }
   };
 
+  const sendTestEmail = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await FirebaseCertificateService.sendTestEmail();
+      setMessage({ type: 'success', text: `Certificate email preview sent to ${result.recipient}. It includes the official PDF template and sponsor section.` });
+    } catch (error) {
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'The certificate email preview could not be sent.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const downloadAllCertificates = async () => {
+    type ArchiveWritable = { write(data: Uint8Array): Promise<void>; close(): Promise<void>; abort(): Promise<void> };
+    type SavePickerWindow = Window & { showSaveFilePicker?: (options: { suggestedName: string; types: Array<{ description: string; accept: Record<string, string[]> }> }) => Promise<{ createWritable(): Promise<ArchiveWritable> }> };
+    let writable: ArchiveWritable | null = null;
+    let fileHandle: Awaited<ReturnType<NonNullable<SavePickerWindow['showSaveFilePicker']>>> | null = null;
+    const picker = (window as SavePickerWindow).showSaveFilePicker;
+    try {
+      if (picker) {
+        fileHandle = await picker.call(window, {
+          suggestedName: 'FESTRONIX-2026-Participation-Certificates.zip',
+          types: [{ description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } }],
+        });
+        writable = await fileHandle.createWritable();
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setMessage({ type: 'error', text: 'The ZIP save location could not be opened. Please try again.' });
+      return;
+    }
+
+    setBusy(true);
+    setMessage(null);
+    setArchiveProgress(null);
+    const archiveChunks: Uint8Array[] = [];
+    let writeQueue = Promise.resolve();
+    let rejectArchive: (reason: Error) => void = () => undefined;
+    let resolveArchive: () => void = () => undefined;
+    const archiveDone = new Promise<void>((resolve, reject) => { resolveArchive = resolve; rejectArchive = reject; });
+    const zip = new Zip((error, chunk, final) => {
+      if (error) { rejectArchive(error); return; }
+      if (writable) {
+        writeQueue = writeQueue.then(() => writable!.write(chunk)).catch(error => { rejectArchive(error instanceof Error ? error : new Error('ZIP write failed.')); });
+      } else archiveChunks.push(chunk);
+      if (final) resolveArchive();
+    });
+
+    try {
+      const roster = await FirebaseCertificateService.getArchiveRoster();
+      if (roster.unmatchedCount > 0 || roster.matchedCount !== roster.issuedCount) {
+        const names = roster.unmatchedParticipants?.length ? ` Unmatched: ${roster.unmatchedParticipants.join(', ')}.` : '';
+        throw new Error(`No ZIP was created: ${roster.unmatchedCount} of ${roster.issuedCount} issued certificates could not be matched to a roll number. Correct those registration records so every filename is accurate.${names}`);
+      }
+      const unique = new Map<string, string>();
+      for (const certificate of roster.certificates) {
+        const roll = certificate.roll.trim().toUpperCase();
+        if (!roll) continue;
+        const previousName = unique.get(roll);
+        if (previousName && previousName.trim().replace(/\s+/g, ' ').normalize('NFKC').toLocaleLowerCase('en-IN') !==
+          certificate.participantName.trim().replace(/\s+/g, ' ').normalize('NFKC').toLocaleLowerCase('en-IN')) {
+          throw new Error(`No ZIP was created: roll number ${roll} is assigned to different certificate names. Resolve that participant record first.`);
+        }
+        if (!previousName) unique.set(roll, certificate.participantName);
+      }
+      if (!unique.size) throw new Error('No ZIP was created: no certificate records have a usable roll number.');
+
+      const templateResponse = await fetch('/certificates/Participation.pdf', { cache: 'force-cache' });
+      if (!templateResponse.ok) throw new Error('The official certificate PDF could not be loaded.');
+      const templateBytes = new Uint8Array(await templateResponse.arrayBuffer());
+      const entries = [...unique.entries()].sort(([left], [right]) => left.localeCompare(right));
+      setArchiveProgress({ done: 0, total: entries.length });
+      for (let index = 0; index < entries.length; index += 1) {
+        const [roll, participantName] = entries[index];
+        let pdfBytes: Uint8Array;
+        try {
+          pdfBytes = await createParticipationCertificate(participantName, templateBytes);
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : 'Unknown certificate rendering error.';
+          throw new Error(`Certificate for roll number ${roll} (${participantName}) could not be rendered: ${detail}`);
+        }
+        const file = new ZipPassThrough(`${roll}.pdf`);
+        zip.add(file);
+        file.push(pdfBytes, true);
+        if (writable) await writeQueue;
+        setArchiveProgress({ done: index + 1, total: entries.length });
+      }
+      zip.end();
+      await archiveDone;
+      if (writable) {
+        await writeQueue;
+        await writable.close();
+      } else {
+        const blobParts: BlobPart[] = archiveChunks.map(chunk => {
+          const copy = new Uint8Array(chunk.byteLength);
+          copy.set(chunk);
+          return copy.buffer;
+        });
+        const blob = new Blob(blobParts, { type: 'application/zip' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'FESTRONIX-2026-Participation-Certificates.zip';
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }
+      const duplicateCount = roster.issuedCount - entries.length;
+      setMessage({ type: 'success', text: `Downloaded ${entries.length} unique participant certificates${duplicateCount > 0 ? `; combined ${duplicateCount} duplicate certificate record${duplicateCount === 1 ? '' : 's'} with the same roll and name` : ''}. Each PDF is named with its participant roll number.` });
+    } catch (error) {
+      try { await writable?.abort(); } catch { /* Ignore cleanup errors after a failed archive. */ }
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'The certificate ZIP could not be created.' });
+    } finally {
+      setBusy(false);
+      setArchiveProgress(null);
+    }
+  };
+
   return (
     <section style={{ display: 'grid', gap: 18 }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14 }}>
@@ -72,9 +192,17 @@ export const CertificateManager: React.FC = () => {
             <div style={{ color: '#FFFFFF', fontSize: '.92rem', fontWeight: 800 }}>Issue for the full fest</div>
             <div style={{ color: '#94A3B8', fontSize: '.76rem', marginTop: 5, lineHeight: 1.55 }}>The participant name is the only text added to the source PDF. Roll numbers are used privately to remove repeat registrations; event names and roll numbers are never printed.</div>
           </div>
-          <button type="button" onClick={issueAll} disabled={busy || loadingPreview} className="btn-cyber-primary" style={{ display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: 8, minHeight: 44 }}>
-            {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{busy ? 'Issuing…' : 'Issue certificates for all events'}
-          </button>
+          <div style={{ display: 'grid', gap: 9 }}>
+            <button type="button" onClick={downloadAllCertificates} disabled={busy || loadingPreview} className="btn-cyber-secondary" style={{ display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: 8, minHeight: 42 }}>
+              {busy && archiveProgress ? <LoaderCircle size={16} className="animate-spin" /> : <Download size={16} />}{archiveProgress ? `Building ZIP · ${archiveProgress.done}/${archiveProgress.total}` : 'Download all certificates (.zip)'}
+            </button>
+            <button type="button" onClick={sendTestEmail} disabled={busy || loadingPreview} className="btn-cyber-secondary" style={{ display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: 8, minHeight: 42 }}>
+              {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{busy ? 'Sending preview…' : 'Send preview to Dhanush'}
+            </button>
+            <button type="button" onClick={issueAll} disabled={busy || loadingPreview} className="btn-cyber-primary" style={{ display: 'inline-flex', justifyContent: 'center', alignItems: 'center', gap: 8, minHeight: 44 }}>
+              {busy ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}{busy ? 'Working…' : 'Issue certificates for all events'}
+            </button>
+          </div>
           {message && (
             <div role="status" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '11px 13px', borderRadius: 9, color: message.type === 'success' ? '#6EE7B7' : '#FCA5A5', background: message.type === 'success' ? 'rgba(16,185,129,.1)' : 'rgba(239,68,68,.1)', border: `1px solid ${message.type === 'success' ? 'rgba(16,185,129,.27)' : 'rgba(239,68,68,.27)'}`, fontSize: '.76rem', lineHeight: 1.5 }}>
               {message.type === 'success' && <CheckCircle2 size={16} style={{ flexShrink: 0 }} />}{message.text}

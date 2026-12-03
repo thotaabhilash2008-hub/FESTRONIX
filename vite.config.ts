@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { resolve } from 'node:path'
+import { isAbsolute, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { FirebaseApiRequest, FirebaseApiResponse } from './api/functions/handler.mjs'
 import react from '@vitejs/plugin-react'
@@ -22,6 +22,22 @@ function firebaseApiDevPlugin(): Plugin {
       type FirebaseApiHandler = (request: FirebaseApiRequest, response: FirebaseApiResponse) => Promise<void>
       const handlerUrl = pathToFileURL(resolve(process.cwd(), 'api/functions/handler.mjs')).href
       let handlerPromise: Promise<FirebaseApiHandler> | undefined
+      let functionsReloadTimer: ReturnType<typeof setTimeout> | undefined
+      const functionsOutputPath = resolve(process.cwd(), 'functions/lib')
+
+      // The API adapter imports compiled Firebase functions once and Node caches
+      // those modules. Restart Vite after function builds so localhost never
+      // serves stale registration or certificate behavior after a rebuild.
+      server.watcher.on('change', changedFile => {
+        const pathFromFunctionsOutput = relative(functionsOutputPath, resolve(changedFile))
+        if (!pathFromFunctionsOutput || pathFromFunctionsOutput.startsWith('..') || isAbsolute(pathFromFunctionsOutput)) return
+        if (functionsReloadTimer) clearTimeout(functionsReloadTimer)
+        functionsReloadTimer = setTimeout(() => {
+          functionsReloadTimer = undefined
+          void server.restart()
+        }, 750)
+      })
+
       server.middlewares.use((request, response, next) => {
         const url = new URL(request.url || '/', 'http://localhost')
         const prefix = '/api/functions/'
