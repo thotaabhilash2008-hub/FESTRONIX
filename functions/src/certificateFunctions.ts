@@ -73,6 +73,12 @@ export const issueFestivalCertificates = onCall({
     if (refs.length) ticketSnapshots.push(...await db.getAll(...refs));
   }
   const ticketIds = new Set(ticketSnapshots.filter(ticket => ticket.exists).map(ticket => ticket.id));
+  const missingTicketCount = confirmed.filter(({ document }) => !ticketIds.has(document.id)).length;
+  const invalidParticipantDetailsCount = confirmed.filter(({ document, row }) =>
+    ticketIds.has(document.id) &&
+    (!NAME_PATTERN.test(normalizeName(row.leader_name)) || !normalizeRoll(row.leader_roll)),
+  ).length;
+  const unconfirmedPaymentCount = registrations.length - confirmed.length;
   const eligible = confirmed.filter(({ document, row }) =>
     ticketIds.has(document.id) &&
     NAME_PATTERN.test(normalizeName(row.leader_name)) &&
@@ -184,14 +190,15 @@ export const issueFestivalCertificates = onCall({
     updated: existingIds.size,
     duplicateRegistrations: Math.max(0, eligible.length - participants.length),
     skipped: registrations.length - eligible.length,
+    unconfirmedPaymentCount,
+    missingTicketCount,
+    invalidParticipantDetailsCount,
   };
 });
 
-export const lookupCertificateByName = onCall({ enforceAppCheck: false }, async request => {
-  const name = clean(request.data?.participantName, 120);
-  const nameLookup = normalizeName(name);
-  if (!NAME_PATTERN.test(nameLookup)) throw new HttpsError('invalid-argument', 'Enter the participant name using letters.');
-
+export const lookupFestivalCertificate = onCall({ enforceAppCheck: false }, async request => {
+  const value = clean(request.data?.lookupValue, 120);
+  if (!value) throw new HttpsError('invalid-argument', 'Enter a participant name or roll number.');
   const forwarded = request.rawRequest.headers['x-forwarded-for'];
   const ip = clean(request.rawRequest.ip || (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0], 80) || 'unknown';
   const db = getFirestore();
@@ -212,6 +219,27 @@ export const lookupCertificateByName = onCall({ enforceAppCheck: false }, async 
   });
   if (!allowed) throw new HttpsError('resource-exhausted', 'Too many searches. Wait a minute and try again.');
 
+  const roll = normalizeRoll(value);
+  if (/^\d{5,}[A-Z0-9]*$/.test(roll)) {
+    const certificate = await db.collection('certificates').doc(hash(`participant:${roll}`)).get();
+    const participantName = clean(certificate.get('participant_name'), 120);
+    const available = certificate.exists && certificate.get('status') === 'issued' &&
+      certificate.get('issue_scope') === FESTIVAL_ISSUE_SCOPE && Boolean(participantName);
+    return { available, ...(available ? { participantName } : {}) };
+  }
+
+  const nameLookup = normalizeName(value);
+  if (!NAME_PATTERN.test(nameLookup)) throw new HttpsError('invalid-argument', 'Enter a valid participant name or roll number.');
   const lookup = await db.collection('certificateNameLookups').doc(hash(`name:${nameLookup}`)).get();
-  return { available: lookup.exists && lookup.get('status') === 'available' };
+  if (!lookup.exists || lookup.get('status') !== 'available') return { available: false };
+
+  const matches = await db.collection('certificates')
+    .where('participant_name_lookup', '==', nameLookup)
+    .limit(5)
+    .get();
+  const certificate = matches.docs.find(document =>
+    document.get('status') === 'issued' && document.get('issue_scope') === FESTIVAL_ISSUE_SCOPE,
+  );
+  const participantName = clean(certificate?.get('participant_name'), 120);
+  return { available: Boolean(participantName), ...(participantName ? { participantName } : {}) };
 });

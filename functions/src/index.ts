@@ -9,7 +9,7 @@ import { canReadStaffEvent, staffRegistrationEventAliases, toStaffEvent } from '
 import { normalizeRegistrationRoll, normalizeRegistrationTeamCode, registrationRollClaimId } from './registrationClaims';
 export { createFreeRegistrations, createRazorpayOrder, verifyRazorpayPayment, razorpayWebhook, sendRegistrationPassEmail, resendRegistrationPassEmail, lookupPublicPasses } from './paymentFunctions';
 export { findPublicTeam } from './teamFunctions';
-export { issueFestivalCertificates, lookupCertificateByName } from './certificateFunctions';
+export { issueFestivalCertificates, lookupFestivalCertificate } from './certificateFunctions';
 
 if (getApps().length === 0) {
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;

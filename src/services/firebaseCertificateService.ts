@@ -5,6 +5,14 @@ export interface CertificateIssueResult {
   updated: number;
   duplicateRegistrations: number;
   skipped: number;
+  unconfirmedPaymentCount: number;
+  missingTicketCount: number;
+  invalidParticipantDetailsCount: number;
+}
+
+export interface CertificateLookupResult {
+  available: boolean;
+  participantName?: string;
 }
 
 export const FirebaseCertificateService = {
@@ -12,8 +20,7 @@ export const FirebaseCertificateService = {
     return callFirebaseCallable('issueFestivalCertificates', { action: 'issue_all' });
   },
 
-  async isAvailableForName(participantName: string): Promise<boolean> {
-    const result = await callFirebaseCallable<{ available?: boolean }>('lookupCertificateByName', { participantName });
-    return result.available === true;
+  findCertificate(lookupValue: string): Promise<CertificateLookupResult> {
+    return callFirebaseCallable<CertificateLookupResult>('lookupFestivalCertificate', { lookupValue });
   },
 };

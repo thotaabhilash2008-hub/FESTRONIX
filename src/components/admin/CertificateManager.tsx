@@ -36,7 +36,7 @@ export const CertificateManager: React.FC = () => {
       const result: CertificateIssueResult = await FirebaseCertificateService.issueAll();
       setMessage({
         type: 'success',
-        text: `${result.created} new certificate${result.created === 1 ? '' : 's'} issued${result.updated ? ` · ${result.updated} existing certificates refreshed` : ''}. ${result.duplicateRegistrations} repeat event registration${result.duplicateRegistrations === 1 ? '' : 's'} deduplicated by roll number${result.skipped ? ` · ${result.skipped} incomplete or unconfirmed records skipped` : ''}. Participants can download with their name at festronix.com/certificate.`,
+        text: `${result.created} new certificate${result.created === 1 ? '' : 's'} issued${result.updated ? ` · ${result.updated} existing certificates refreshed` : ''}. ${result.duplicateRegistrations} repeat event registration${result.duplicateRegistrations === 1 ? '' : 's'} deduplicated by roll number${result.skipped ? ` · ${result.skipped} records skipped (${result.unconfirmedPaymentCount} payment not confirmed, ${result.missingTicketCount} ticket missing, ${result.invalidParticipantDetailsCount} invalid participant details)` : ''}. Participants can download with their name or roll number at festronix.com/certificate.`,
       });
     } catch (error) {
       setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Certificate issuance failed. No success response was received.' });
