@@ -6,7 +6,6 @@ export interface CertificateIssueResult {
   duplicateRegistrations: number;
   skipped: number;
   unconfirmedPaymentCount: number;
-  missingTicketCount: number;
   invalidParticipantDetailsCount: number;
 }
 

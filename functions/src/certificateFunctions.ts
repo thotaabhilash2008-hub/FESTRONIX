@@ -20,6 +20,11 @@ function normalizeRoll(value: unknown): string {
   return clean(value, 80).normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '').toUpperCase();
 }
 
+function hasUsableRoll(value: unknown): boolean {
+  const roll = normalizeRoll(value);
+  return roll.length >= 8 && /^\d/.test(roll);
+}
+
 function hash(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
@@ -67,22 +72,13 @@ export const issueFestivalCertificates = onCall({
     clean(row.refund_status).toLowerCase() !== 'succeeded' && row.refunded !== true,
   );
 
-  const ticketSnapshots: FirebaseFirestore.DocumentSnapshot[] = [];
-  for (let index = 0; index < confirmed.length; index += 300) {
-    const refs = confirmed.slice(index, index + 300).map(({ document }) => db.collection('tickets').doc(document.id));
-    if (refs.length) ticketSnapshots.push(...await db.getAll(...refs));
-  }
-  const ticketIds = new Set(ticketSnapshots.filter(ticket => ticket.exists).map(ticket => ticket.id));
-  const missingTicketCount = confirmed.filter(({ document }) => !ticketIds.has(document.id)).length;
-  const invalidParticipantDetailsCount = confirmed.filter(({ document, row }) =>
-    ticketIds.has(document.id) &&
-    (!NAME_PATTERN.test(normalizeName(row.leader_name)) || !normalizeRoll(row.leader_roll)),
+  const invalidParticipantDetailsCount = confirmed.filter(({ row }) =>
+    !NAME_PATTERN.test(normalizeName(row.leader_name)) || !hasUsableRoll(row.leader_roll),
   ).length;
   const unconfirmedPaymentCount = registrations.length - confirmed.length;
-  const eligible = confirmed.filter(({ document, row }) =>
-    ticketIds.has(document.id) &&
+  const eligible = confirmed.filter(({ row }) =>
     NAME_PATTERN.test(normalizeName(row.leader_name)) &&
-    Boolean(normalizeRoll(row.leader_roll)),
+    hasUsableRoll(row.leader_roll),
   );
 
   // One persistent certificate per normalized roll number, regardless of how
@@ -191,7 +187,6 @@ export const issueFestivalCertificates = onCall({
     duplicateRegistrations: Math.max(0, eligible.length - participants.length),
     skipped: registrations.length - eligible.length,
     unconfirmedPaymentCount,
-    missingTicketCount,
     invalidParticipantDetailsCount,
   };
 });
@@ -220,7 +215,7 @@ export const lookupFestivalCertificate = onCall({ enforceAppCheck: false }, asyn
   if (!allowed) throw new HttpsError('resource-exhausted', 'Too many searches. Wait a minute and try again.');
 
   const roll = normalizeRoll(value);
-  if (/^\d{5,}[A-Z0-9]*$/.test(roll)) {
+  if (hasUsableRoll(value) && /^\d{5,}[A-Z0-9]*$/.test(roll)) {
     const certificate = await db.collection('certificates').doc(hash(`participant:${roll}`)).get();
     const participantName = clean(certificate.get('participant_name'), 120);
     const available = certificate.exists && certificate.get('status') === 'issued' &&
